@@ -33,24 +33,30 @@ export default function CandidateList() {
     setUpdating(id)
     try {
       const h = { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      await axios.patch(`/api/recruiter/candidate/${id}`, { status }, { headers: h })
-      setCandidates(prev => prev.map(c => c.candidate_id === id ? { ...c, status } : c))
+      await axios.patch(`/api/recruiter/application/${id}`, { status }, { headers: h })
+      setCandidates(prev => prev.map(c => (c.application_id || c.candidate_id) === id ? { ...c, status } : c))
     } catch {
-      setCandidates(prev => prev.map(c => c.candidate_id === id ? { ...c, status } : c))
+      setCandidates(prev => prev.map(c => (c.application_id || c.candidate_id) === id ? { ...c, status } : c))
     } finally {
       setUpdating(null)
     }
+  }
+
+  function normalizedStatus(status) {
+    return status === 'Pending' ? 'applied' : (status || '').toLowerCase()
   }
 
   const filtered = candidates
     .filter(c => {
       const q = search.toLowerCase()
       const matchSearch = (c.full_name||'').toLowerCase().includes(q) || (c.role_title||'').toLowerCase().includes(q)
+      const status = normalizedStatus(c.status)
       const matchFilter =
         filter === 'all'         ? true :
-        filter === 'shortlisted' ? c.status === 'Shortlisted' :
-        filter === 'rejected'    ? c.status === 'Rejected' :
-        filter === 'pending'     ? c.status === 'Pending' : true
+        filter === 'applied'     ? status === 'applied' :
+        filter === 'shortlisted' ? status === 'shortlisted' :
+        filter === 'interview'   ? status === 'interview' :
+        filter === 'rejected'    ? status === 'rejected' : true
       return matchSearch && matchFilter
     })
     .sort((a,b) => b.match_score - a.match_score)
@@ -68,8 +74,8 @@ export default function CandidateList() {
   }
 
   function statusBadge(s) {
-    if (s === 'Shortlisted') return 'badge badge-shortlisted'
-    if (s === 'Rejected')    return 'badge badge-rejected'
+    if (normalizedStatus(s) === 'shortlisted') return 'badge badge-shortlisted'
+    if (normalizedStatus(s) === 'rejected')    return 'badge badge-rejected'
     return 'badge badge-pending'
   }
 
@@ -90,7 +96,7 @@ export default function CandidateList() {
           onChange={e => setSearch(e.target.value)}
           style={{ maxWidth: 240 }}
         />
-        {['all','pending','shortlisted','rejected'].map(f => (
+        {['all','applied','shortlisted','interview','rejected'].map(f => (
           <button
             key={f}
             className={`btn btn-outline btn-sm${filter === f ? ' active' : ''}`}
@@ -129,11 +135,14 @@ export default function CandidateList() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((c, i) => (
-                <React.Fragment key={c.candidate_id || i}>
+              {filtered.map((c, i) => {
+                const applicationId = c.application_id || c.candidate_id
+                const status = normalizedStatus(c.status)
+                return (
+                  <React.Fragment key={applicationId || i}>
                   <tr
                     style={{ cursor: 'pointer' }}
-                    onClick={() => setExpanded(expanded === c.candidate_id ? null : c.candidate_id)}
+                    onClick={() => setExpanded(expanded === applicationId ? null : applicationId)}
                   >
                     <td style={{ color: 'var(--muted)', fontSize: '0.82rem' }}>{i+1}</td>
                     <td style={{ fontWeight: 500 }}>{c.full_name}</td>
@@ -147,23 +156,32 @@ export default function CandidateList() {
                       </div>
                     </td>
                     <td><span className={verdictBadge(c.ai_verdict)}>{c.ai_verdict}</span></td>
-                    <td><span className={statusBadge(c.status)}>{c.status}</span></td>
+                    <td><span className={statusBadge(status)}>{status.charAt(0).toUpperCase() + status.slice(1)}</span></td>
                     <td onClick={e => e.stopPropagation()}>
                       <div style={{ display: 'flex', gap: 6 }}>
-                        {c.status !== 'Shortlisted' && (
+                        {status !== 'shortlisted' && status !== 'rejected' && (
                           <button
                             className="btn btn-success btn-sm"
-                            disabled={updating === c.candidate_id}
-                            onClick={() => updateStatus(c.candidate_id, 'Shortlisted')}
+                            disabled={updating === applicationId}
+                            onClick={() => updateStatus(applicationId, 'shortlisted')}
                           >
                             ✓ Shortlist
                           </button>
                         )}
-                        {c.status !== 'Rejected' && (
+                        {status !== 'interview' && status !== 'rejected' && (
+                          <button
+                            className="btn btn-outline btn-sm"
+                            disabled={updating === applicationId}
+                            onClick={() => updateStatus(applicationId, 'interview')}
+                          >
+                            Interview
+                          </button>
+                        )}
+                        {status !== 'rejected' && (
                           <button
                             className="btn btn-danger btn-sm"
-                            disabled={updating === c.candidate_id}
-                            onClick={() => updateStatus(c.candidate_id, 'Rejected')}
+                            disabled={updating === applicationId}
+                            onClick={() => updateStatus(applicationId, 'rejected')}
                           >
                             ✕ Reject
                           </button>
@@ -173,8 +191,8 @@ export default function CandidateList() {
                   </tr>
 
                   {/* Expanded Row */}
-                  {expanded === c.candidate_id && (
-                    <tr key={`exp-${c.candidate_id}`}>
+                  {expanded === applicationId && (
+                    <tr key={`exp-${applicationId}`}>
                       <td colSpan={7} style={{ background: 'var(--off-white)', padding: '16px 20px' }}>
                         <div className="candidate-details-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
                           <div>
@@ -202,8 +220,9 @@ export default function CandidateList() {
                       </td>
                     </tr>
                   )}
-                </React.Fragment>
-              ))}
+                  </React.Fragment>
+                )
+              })}
             </tbody>
           </table>
         )}

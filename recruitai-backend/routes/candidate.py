@@ -3,7 +3,7 @@ import uuid
 from flask import Blueprint, request, jsonify, current_app, send_file
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from werkzeug.utils import secure_filename
-from models import db, LoginCredential, Candidate, JobDescription
+from models import db, Application, LoginCredential, Candidate, JobDescription
 from nlp.parser import extract_text
 from nlp.extractor import extract_skills, extract_experience_years
 from nlp.scorer import full_screening
@@ -103,6 +103,21 @@ def upload_resume():
     candidate.applied_jd_id = jd.jd_id
     candidate.status = 'Pending'
 
+    application = Application.query.filter_by(
+        candidate_id=candidate.candidate_id,
+        jd_id=jd.jd_id,
+    ).first()
+    if application:
+        application.status = 'applied'
+        application.match_score = result['score']
+    else:
+        db.session.add(Application(
+            candidate_id=candidate.candidate_id,
+            jd_id=jd.jd_id,
+            status='applied',
+            match_score=result['score'],
+        ))
+
     db.session.commit()
 
     return jsonify({
@@ -147,9 +162,27 @@ def get_me():
 
     data = candidate.to_dict()
 
-    applied_jobs = []
+    applications = Application.query.filter_by(
+        candidate_id=candidate.candidate_id
+    ).order_by(Application.created_at.desc()).all()
+    applied_jobs = [
+        {
+            'application_id': application.application_id,
+            'jd_id': application.job.jd_id,
+            'role_title': application.job.role_title,
+            'description': application.job.description,
+            'created_at': application.created_at.isoformat() if application.created_at else None,
+            'application_status': application.status,
+            'match_score': application.match_score or 0,
+        }
+        for application in applications
+    ]
 
-    if candidate.applied_jd_id:
+    if applied_jobs:
+        data['role_title'] = applied_jobs[0]['role_title']
+        data['status'] = applied_jobs[0]['application_status']
+        data['match_score'] = applied_jobs[0]['match_score']
+    elif candidate.applied_jd_id:
         jd = JobDescription.query.get(candidate.applied_jd_id)
         if jd:
             data['role_title'] = jd.role_title
@@ -158,7 +191,7 @@ def get_me():
                 'role_title': jd.role_title,
                 'description': jd.description,
                 'created_at': jd.created_at.isoformat() if jd.created_at else None,
-                'application_status': candidate.status or 'Pending',
+                'application_status': (candidate.status or 'Pending').lower(),
                 'match_score': candidate.match_score or 0,
             })
 

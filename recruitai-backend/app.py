@@ -1,9 +1,10 @@
 import os
+from datetime import datetime
 from flask import Flask, send_from_directory
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from config import Config
-from models import db
+from models import Application, Candidate, db
 
 from routes.auth import auth_bp
 from routes.recruiter import recruiter_bp
@@ -28,6 +29,33 @@ def create_app():
 
     with app.app_context():
         db.create_all()
+        legacy_candidates = Candidate.query.filter(
+            Candidate.applied_jd_id.isnot(None)
+        ).all()
+        migrated = False
+        legacy_statuses = {
+            'Pending': 'applied',
+            'Shortlisted': 'shortlisted',
+            'Rejected': 'rejected',
+        }
+        for candidate in legacy_candidates:
+            existing = Application.query.filter_by(
+                candidate_id=candidate.candidate_id,
+                jd_id=candidate.applied_jd_id,
+            ).first()
+            if existing:
+                continue
+            db.session.add(Application(
+                candidate_id=candidate.candidate_id,
+                jd_id=candidate.applied_jd_id,
+                status=legacy_statuses.get(candidate.status, 'applied'),
+                match_score=candidate.match_score,
+                created_at=candidate.uploaded_at or datetime.utcnow(),
+                updated_at=candidate.uploaded_at or datetime.utcnow(),
+            ))
+            migrated = True
+        if migrated:
+            db.session.commit()
         print('✅ All database tables created successfully.')
 
     @app.route('/api/health')

@@ -1,5 +1,6 @@
 from datetime import datetime
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import UniqueConstraint
 
 db = SQLAlchemy()
 
@@ -74,6 +75,13 @@ class Candidate(db.Model):
     applied_jd_id    = db.Column(db.Integer, db.ForeignKey('job_descriptions.jd_id'))
     uploaded_at      = db.Column(db.DateTime, default=datetime.utcnow)
 
+    applications = db.relationship(
+        'Application',
+        back_populates='candidate',
+        cascade='all, delete-orphan',
+        lazy=True,
+    )
+
     def to_dict(self):
         return {
             'candidate_id':    self.candidate_id,
@@ -94,6 +102,33 @@ class Candidate(db.Model):
         }
 
 
+class Application(db.Model):
+    __tablename__ = 'applications'
+    __table_args__ = (
+        UniqueConstraint('candidate_id', 'jd_id', name='uq_applications_candidate_jd'),
+    )
+
+    application_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    candidate_id   = db.Column(db.Integer, db.ForeignKey('candidates.candidate_id'), nullable=False)
+    jd_id           = db.Column(db.Integer, db.ForeignKey('job_descriptions.jd_id'), nullable=False)
+    status          = db.Column(
+        db.Enum('applied', 'shortlisted', 'interview', 'rejected', native_enum=False),
+        nullable=False,
+        default='applied',
+    )
+    match_score    = db.Column(db.Float)
+    created_at     = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at     = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow,
+    )
+
+    candidate = db.relationship('Candidate', back_populates='applications')
+    job = db.relationship('JobDescription', back_populates='applications')
+
+
 class JobDescription(db.Model):
     __tablename__ = 'job_descriptions'
 
@@ -106,6 +141,12 @@ class JobDescription(db.Model):
 
     candidates = db.relationship('Candidate', backref='job', lazy=True,
                                   foreign_keys='Candidate.applied_jd_id')
+    applications = db.relationship(
+        'Application',
+        back_populates='job',
+        cascade='all, delete-orphan',
+        lazy=True,
+    )
 
     def to_dict(self):
         return {
@@ -115,5 +156,5 @@ class JobDescription(db.Model):
             'description':     self.description,
             'required_skills': self.required_skills,
             'created_at':      str(self.created_at),
-            'applicants':      len(self.candidates),
+            'applicants':      len(self.applications),
         }

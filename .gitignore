@@ -3,6 +3,7 @@ node_modules/
 dist/
 build/
 .env
+/recruitai-backend/uploads/seed-resumes/
 
 # Python cache files
 __pycache__/

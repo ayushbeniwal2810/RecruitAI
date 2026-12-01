@@ -70,9 +70,15 @@ export default function CandidateDashboard() {
   }
 
   function statusBadge(s) {
-    if (s === 'Shortlisted') return 'badge badge-shortlisted'
-    if (s === 'Rejected') return 'badge badge-rejected'
+    if (s === 'Shortlisted' || s === 'shortlisted') return 'badge badge-shortlisted'
+    if (s === 'Rejected' || s === 'rejected') return 'badge badge-rejected'
     return 'badge badge-pending'
+  }
+
+  function statusLabel(s) {
+    if (s === 'Pending') return 'Applied'
+    const status = (s || 'applied').toLowerCase()
+    return status.charAt(0).toUpperCase() + status.slice(1)
   }
 
   return (
@@ -116,7 +122,7 @@ export default function CandidateDashboard() {
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <span className={verdictBadge(data.ai_verdict)}>{data.ai_verdict || 'Moderate Match'}</span>
-                  <span className={statusBadge(data.status)}>Application: {data.status || 'Pending'}</span>
+                  <span className={statusBadge(data.status)}>Application: {statusLabel(data.status)}</span>
                 </div>
               </div>
             </div>
@@ -150,10 +156,10 @@ export default function CandidateDashboard() {
             {data.applied_jobs && data.applied_jobs.length > 0 ? (
               <div style={{ display: 'grid', gap: 12 }}>
                 {data.applied_jobs.map((job) => (
-                  <div key={job.jd_id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 14 }}>
+                  <div key={job.application_id || job.jd_id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 14 }}>
                     <div style={{ fontWeight: 600, color: 'var(--heading)' }}>{job.role_title}</div>
                     <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
-                      Status: {job.application_status || 'Pending'} • Match: {job.match_score || 0}%
+                      Status: {statusLabel(job.application_status)} • Match: {job.match_score || 0}%
                     </div>
                   </div>
                 ))}
