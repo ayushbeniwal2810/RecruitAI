@@ -3,6 +3,12 @@
 ## [Project Link](recruit-ai-blush.vercel.app)
 click on the link above or copy the website: recruit-ai-blush.vercel.app
 
+#Login Credentials[TEST]
+--
+Recruiter-login: recruiter1@recruitai-seed.test [enter any no. between 1-18 for ex. recruiter1,recruiter2,etc]<br>
+Candidate-login: candidate1@recruitai-seed.test [enter any no. between 1-165 for ex. candidate1,candidate2,etc]<br>
+password: Password@123 [for all test-accounts]
+
 ## Project Overview
 RecruitAI is a full-stack application designed to streamline the recruitment process. This project encompasses both frontend and backend components, offering a seamless user experience for job seekers and recruiters alike.
 
